@@ -3,14 +3,14 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-feature android:name="android.software.live_wallpaper"/>
-    <application android:label="Circle Lock" android:theme="@style/AppTheme">
+    <application android:label="DynaLock" android:theme="@style/AppTheme">
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <service android:name=".CircleWallpaper" android:label="Circle animation" android:exported="true"
+        <service android:name=".CircleWallpaper" android:label="DynaLock" android:exported="true"
             android:permission="android.permission.BIND_WALLPAPER">
             <intent-filter><action android:name="android.service.wallpaper.WallpaperService"/></intent-filter>
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper"/>
