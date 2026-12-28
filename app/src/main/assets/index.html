@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Circle Lock</title>
+<style>
+:root{--op:.3;--blur:18px;--x:50%;--y:22%;--tint:150,90,130;--bg:#f8fafd;--card:#fff;--tx:#1f1f1f;--pr:#0b57d0;--on:#fff;--ton:#d3e3fd;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#131314;--card:#1e1f20;--tx:#e3e3e3;--pr:#a8c7fa;--on:#062e6f;--ton:#004a77;color-scheme:dark}}
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-tap-highlight-color:transparent}
+body{font-family:"Google Sans",Roboto,system-ui,sans-serif;background:var(--bg);color:var(--tx);max-width:480px;margin:auto;padding:24px 16px}
+h1{font-size:28px;font-weight:500;margin-bottom:16px}
+h2{font-size:14px;color:var(--pr);margin:24px 4px 8px}
+button{font:inherit;font-weight:500;border:0;border-radius:99px;padding:12px 20px;background:var(--pr);color:var(--on)}
+button.t{background:var(--ton);color:var(--tx)}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.card{background:var(--card);border-radius:24px;padding:18px 20px}
+summary{font-weight:500;cursor:pointer}
+.sub{margin-top:10px;background:var(--bg);border-radius:18px;padding:0 16px}
+.sub>summary{display:flex;justify-content:space-between;gap:8px;padding:14px 0;list-style:none;font-size:14px}
+.sub>summary::-webkit-details-marker{display:none}
+.sub>summary output{margin-left:auto;color:var(--pr)}
+.sub>summary:after{content:"▸";color:var(--pr);transition:rotate .35s}
+.sub.on>summary:after{rotate:90deg}
+.sub>:last-child{margin-bottom:14px}
+/* Slider & saklar gaya iOS 26 Liquid Glass */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;--v:50%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:9px;background:linear-gradient(90deg,var(--pr) var(--v),#7878804d var(--v))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:40px;height:26px;margin-top:-10px;opacity:0}
+.sl{display:block;position:relative;height:44px}
+.sl input{position:absolute;inset:0;touch-action:none}
+.sl i{position:absolute;top:9px;left:calc((100% - 40px) * var(--p,0));width:40px;height:26px;border-radius:99px;background:#fff;box-shadow:0 1px 8px #0005;pointer-events:none;transition:transform .35s cubic-bezier(.3,1.6,.5,1),background .2s,box-shadow .2s}
+.sl.hold i{transform:scale(1.45,1.55);background:#ffffff14;-webkit-backdrop-filter:saturate(2) brightness(1.15);backdrop-filter:saturate(2) brightness(1.15);box-shadow:inset 0 0 0 1px #fffd,inset 0 0 10px #fffa,0 0 0 .5px #0003,0 6px 18px #0004}
+.line{display:flex;justify-content:space-between;align-items:center;padding:8px 0;font-size:14px}
+.sw{position:relative;flex:none;width:64px;height:28px;padding:0;background:#78788052;transition:background .3s}
+.sw.pressed{transform:none}
+.sw i{position:absolute;top:2px;left:2px;width:39px;height:24px;border-radius:99px;background:#fff;box-shadow:0 1px 6px #0004;transition:translate .35s cubic-bezier(.3,1.5,.5,1),scale .25s,background .2s}
+.sw[aria-checked=true]{background:#34c759}
+.sw[aria-checked=true] i{translate:21px}
+.sl.pop{position:fixed;z-index:6}
+.sl.pop::before{content:"";position:absolute;inset:-40px -16px -6px;z-index:-1;border-radius:24px;background:var(--card);background:color-mix(in srgb,var(--card) 72%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.8);backdrop-filter:blur(14px) saturate(1.8);box-shadow:inset 0 0 0 1px #ffffff40,0 0 0 .5px #0003,0 12px 32px #0006;animation:pop .32s cubic-bezier(.3,1.5,.5,1)}
+.sl.pop::after{content:attr(data-label);position:absolute;left:0;top:-30px;font-size:14px;font-weight:500;white-space:nowrap}
+@keyframes pop{from{opacity:0;scale:.85}}
+.sw{touch-action:none}
+.sw.hold i,.sw.go i{scale:1.4 1.65;background:#ffffff26;box-shadow:inset 0 0 0 1px #fffc,inset 0 0 9px #fffb,0 0 0 .5px #0003,0 4px 14px #0004}
+.sw.hold i{transition:scale .25s,background .2s,box-shadow .2s}
+.seg{display:flex;gap:4px;padding:4px;border-radius:99px;background:#7878802e;margin-bottom:8px}
+.seg button{flex:1;padding:8px;background:none;color:var(--tx);font-size:13px}
+.seg button.sel{background:var(--card);box-shadow:inset 0 0 0 1px #fff6,0 2px 8px #0003}
+#graph{display:block;width:100%;background:var(--card);border-radius:18px;touch-action:none;box-shadow:inset 0 0 0 1px #7878802e}
+#graph path:first-child{stroke:#78788038}
+#curveline{stroke:var(--pr);stroke-width:4;stroke-linecap:round}
+#arm1,#arm2{stroke:var(--pr);opacity:.45}
+#snx,#sny{stroke:var(--pr);opacity:.6}
+#graph circle{fill:var(--pr);stroke:none}
+#graph #h1,#graph #h2{fill:#fff;stroke:var(--pr);stroke-width:4;filter:drop-shadow(0 2px 4px #0006);transform-box:fill-box;transform-origin:center;transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+#graph #h1.hold,#graph #h2.hold{transform:scale(1.45);fill:#ffffff4d}
+.fx{display:flex;justify-content:space-between;width:100%;margin-top:8px;color:var(--tx)}
+.stage{position:absolute;inset:0;overflow:hidden;--in:-60px;--k:1;--f:40px}
+.wp,.frost:before{content:"";position:absolute;inset:var(--in);background-size:cover;background-position:center;transform:scale(var(--s,1))}
+.wp{inset:0}
+.frost{position:absolute;inset:0;overflow:hidden;
+-webkit-mask-image:radial-gradient(circle at var(--x) var(--y),transparent calc(var(--r) - var(--f)),#000 calc(var(--r) + var(--f)));
+mask-image:radial-gradient(circle at var(--x) var(--y),transparent calc(var(--r) - var(--f)),#000 calc(var(--r) + var(--f)))}
+.frost:before{filter:blur(calc(var(--blur) * var(--k)))}
+.frost:after{content:"";position:absolute;inset:0;background:rgb(var(--tint));opacity:var(--op)}
+.prev{position:relative;width:150px;margin:auto;border-radius:24px;overflow:hidden;touch-action:none}
+.dot{position:absolute;left:var(--x);top:var(--y);width:18px;height:18px;margin:-9px;border-radius:50%;background:#fff;box-shadow:0 0 8px #000a}
+.note{font-size:13px;text-align:center;margin:8px 0}
+.wide{display:block;width:100%}
+#demo{position:fixed;inset:0;display:none;overflow:hidden;color:#fff;z-index:5}
+#demo.on{display:block}
+#home{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:20px;padding:24px;background-size:cover;background-position:center}
+.dock{display:flex;justify-content:space-around}
+.dock i{width:54px;height:54px;border-radius:50%;background:#4285f4}
+.dock i:nth-child(2){background:#ea4335}.dock i:nth-child(3){background:#fbbc04}.dock i:nth-child(4){background:#34a853}
+.pill{background:#fff;color:#5f6368;border-radius:99px;padding:14px 20px}
+#lock{position:absolute;inset:0;touch-action:none;transition:opacity .35s,visibility .35s}
+#lock.gone{opacity:0;visibility:hidden}
+.ui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:48px 16px 32px;text-shadow:0 1px 8px #0008;transition:opacity .3s}
+#clock{font-size:88px;font-weight:300}
+.notif{width:100%;max-width:420px;background:#fffd;color:#1f1f1f;text-shadow:none;border-radius:22px;padding:14px 18px;font-size:14px;margin-top:8px}
+.hint{margin-top:auto;font-size:14px}
+.opening .ui{opacity:0}
+.guide{position:absolute;display:none;background:#00e5a0;box-shadow:0 0 3px #000;pointer-events:none}
+.guide.on{display:block}
+#gv{left:50%;top:0;bottom:0;width:2px;margin-left:-1px}
+#gh{top:50%;left:0;right:0;height:2px;margin-top:-1px}
+button,summary{transition:transform .12s ease-out;touch-action:manipulation}
+button.pressed,summary.pressed{transform:scale(.92)}
+.wide.pressed,.fx.pressed,summary.pressed{transform:scale(.96)}
+dialog{margin:auto;border:0;border-radius:28px;padding:24px;width:min(300px,85vw);background:var(--card);color:var(--tx);text-align:center}
+dialog::backdrop{background:#0008}
+dialog p{margin:12px 0 20px}
+#toast{position:fixed;left:16px;right:16px;bottom:24px;z-index:9;background:#303030;color:#fff;padding:14px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s}
+#toast.on{opacity:1}
+#up{position:fixed;right:18px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:4;width:56px;height:56px;padding:0;display:grid;place-items:center;color:var(--tx);background:linear-gradient(135deg,#ffffff4d,#ffffff12);-webkit-backdrop-filter:blur(7px) saturate(1.9);backdrop-filter:blur(7px) saturate(1.9);box-shadow:inset 0 0 0 1px #ffffff80,inset 0 2px 8px #ffffff80,0 0 0 .5px #0003,0 8px 24px #0000004d;opacity:0;visibility:hidden;scale:.5;transition:opacity .25s,visibility .25s,scale .4s cubic-bezier(.3,1.6,.5,1),transform .25s cubic-bezier(.3,1.6,.5,1)}
+#up.on{opacity:1;visibility:visible;scale:1}
+#up.pressed{transform:scale(1.22)}
+</style>
+<style id="wpcss"></style>
+<style id="lenscss"></style>
+</head>
+<body>
+<h1>Layar kunci</h1>
+<div class="prev"><div class="stage"><i class="wp"></i><div class="frost"></div></div><i class="guide" id="gv"></i><i class="guide" id="gh"></i><i class="dot"></i></div>
+<p class="note">Geser di pratinjau untuk memindahkan lingkaran</p>
+<button class="wide" id="apply">Terapkan ke HP</button>
+<div class="row"><button id="try">Coba layar kunci</button><button class="t" id="add">Tambah wallpaper</button></div>
+<input type="file" id="file" accept="image/*" hidden>
+
+<h2>Efek animasi</h2>
+<details class="card" open>
+  <summary>Circle animation (aktif)</summary>
+  <details class="sub"><summary>Ukuran lingkaran <output id="sizev"></output></summary><input type="range" id="size" min="10" max="75" aria-label="Ukuran lingkaran"></details>
+  <details class="sub"><summary>Opasitas lapisan <output id="opv"></output></summary><input type="range" id="op" max="100" aria-label="Opasitas lapisan"></details>
+  <details class="sub"><summary>Kekuatan blur <output id="blurv"></output></summary><input type="range" id="blur" max="40" aria-label="Kekuatan blur"></details>
+  <details class="sub"><summary>Kekuatan fade tepi lingkaran <output id="fadev"></output></summary><input type="range" id="fade" max="100" aria-label="Kekuatan fade tepi lingkaran"></details>
+  <details class="sub"><summary>Skala wallpaper layar kunci <output id="zoomv"></output></summary><input type="range" id="zoom" min="100" max="200" aria-label="Skala wallpaper layar kunci"></details>
+  <details class="sub"><summary>Blur lens <output id="lensv"></output></summary>
+    <div class="line"><span>Efek bokeh lensa</span><button class="sw" id="lens" role="switch" aria-label="Blur lens"><i></i></button></div></details>
+  <details class="sub"><summary>Kurva animasi <output id="curvev"></output></summary>
+    <div class="seg" id="target"><button data-k="cr">Lingkaran</button><button data-k="cs">Skala wallpaper</button></div>
+    <div class="seg" id="mode"><button data-m="b">Bezier</button><button data-m="e">Elastis</button></div>
+    <svg id="graph" viewBox="0 0 300 260">
+      <path d="M20 60H280M20 95H280M20 130H280M20 165H280M20 200H280M20 60V200M85 60V200M150 60V200M215 60V200M280 60V200M20 200L280 60" stroke="#fff2" fill="none"/>
+      <path id="snx" stroke="#ff9f0a" stroke-width="2"/><path id="sny" stroke="#ff9f0a" stroke-width="2"/>
+      <path id="arm1" stroke="#c8861c" stroke-width="2"/><path id="arm2" stroke="#c8861c" stroke-width="2"/>
+      <path id="curveline" stroke="#fff" stroke-width="3" fill="none"/>
+      <circle cx="280" cy="60" r="4" fill="#999"/>
+      <circle id="h2" r="13" fill="#ff9f0a" stroke="#000" stroke-width="3"/>
+      <circle id="h1" r="13" fill="#ff9f0a" stroke="#000" stroke-width="3"/>
+    </svg>
+    <p class="note" id="cinfo"></p>
+    <div class="row"><button class="t" id="creset">Reset default</button><button id="ctry">Coba animasi</button></div>
+  </details>
+</details>
+<button class="card fx" id="drops"><span>Drops</span><span>Segera hadir</span></button>
+<dialog id="dlg"><h3>Drops</h3><p>Coming soon</p><form method="dialog"><button>Oke</button></form></dialog>
+
+<div id="demo">
+  <div id="home">
+    <div class="row"><button id="relock">Kunci layar</button><button class="t" id="exit">Keluar</button></div>
+    <div class="dock"><i></i><i></i><i></i><i></i></div>
+    <div class="pill">Cari…</div>
+  </div>
+  <div id="lock">
+    <div class="stage"><i class="wp"></i><div class="frost"></div></div>
+    <div class="ui">
+      <div id="date"></div><div id="clock"></div>
+      <div class="notif"><b>Circle animation</b><br>Geser ke atas, lalu lepaskan.</div>
+      <div class="hint">Geser ke atas untuk buka kunci</div>
+    </div>
+  </div>
+</div>
+<button id="up" aria-label="Kembali ke atas"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div id="toast" role="status"></div>
+
+<script>
+const $=s=>document.querySelector(s), root=document.documentElement.style;
+const lock=$('#lock'), stage=$('#lock .stage'), prev=$('.prev');
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+function toast(m){const t=$('#toast');t.textContent=m;t.className='on';clearTimeout(t.h);t.h=setTimeout(()=>t.className='',3500)}
+
+/* Pengaturan + pratinjau */
+/* Default kurva: cubic-bezier(0,0,.58,1). m: b = bezier, e = elastis [puncak x, puncak y] */
+const def=()=>({m:'b',b:[0,0,.58,1],e:[.3,1.25]});
+const cfg={op:30,blur:18,size:34,x:50,y:22,fade:50,zoom:120,lens:false,cr:def(),cs:def()};
+let img,lensKey,lensTimer;
+try{Object.assign(cfg,JSON.parse(load('cfg')))}catch(e){}
+/* Knob liquid glass: membesar selama ditahan/digeser, normal lagi saat dilepas.
+   Ditahan/digeser juga membuat halaman naik ke atas dan slider melayang jadi popup */
+let grab=null, popTimer, backY=null, startX=0;
+document.querySelectorAll('input[type=range]').forEach(el=>{
+  const w=document.createElement('span');w.className='sl';el.before(w);w.append(el,document.createElement('i'));
+  el.addEventListener('pointerdown',e=>{grab=w;w.classList.add('hold');startX=e.clientX;clearTimeout(popTimer);popTimer=setTimeout(popup,200)});
+  el.addEventListener('pointermove',e=>{if(grab===w&&Math.abs(e.clientX-startX)>6)popup()});
+});
+function popup(){
+  clearTimeout(popTimer);
+  if(!grab||backY!==null)return;
+  const w=grab, r=w.getBoundingClientRect(), min=prev.getBoundingClientRect().bottom+scrollY+52;
+  backY=scrollY;
+  w.parentNode.style.height=w.parentNode.offsetHeight+'px'; /* tempat aslinya tidak menciut */
+  /* kiri & lebar sama persis supaya nilai tidak loncat; posisi tidak menutupi pratinjau */
+  Object.assign(w.style,{left:r.left+'px',width:r.width+'px',top:Math.min(innerHeight-r.height-24,Math.max(r.top,min))+'px'});
+  w.classList.add('pop');
+  scrollTo({top:0,behavior:'smooth'});
+}
+const release=e=>{
+  if(!grab||(e.type=='pointercancel'&&e.pointerType=='touch'))return;
+  clearTimeout(popTimer);
+  grab.classList.remove('hold','pop');
+  if(backY!==null){
+    grab.style.left=grab.style.width=grab.style.top=''; grab.parentNode.style.height='';
+    scrollTo({top:backY,behavior:'smooth'}); backY=null;
+  }
+  grab=null;
+};
+['pointerup','pointercancel','touchend','touchcancel'].forEach(t=>addEventListener(t,release,true));
+function paint(){
+  root.setProperty('--op',cfg.op/100); root.setProperty('--blur',cfg.blur+'px');
+  root.setProperty('--x',cfg.x+'%'); root.setProperty('--y',cfg.y+'%');
+  for(const k of ['op','blur','size','fade','zoom']){const el=$('#'+k);el.value=cfg[k];const f=(cfg[k]-el.min)/(el.max-el.min);el.style.setProperty('--v',f*100+'%');el.parentNode.style.setProperty('--p',f);$('#'+k+'v').textContent=cfg[k]+(k=='blur'?' px':'%');el.parentNode.dataset.label=el.getAttribute('aria-label')+': '+$('#'+k+'v').textContent}
+  $('#lens').setAttribute('aria-checked',cfg.lens); $('#lensv').textContent=cfg.lens?'Aktif':'Mati';
+  document.body.classList.toggle('lens',cfg.lens); lensLater();
+  const w=prev.clientWidth, k=w/innerWidth;
+  prev.style.height=w*Math.min(2.4,Math.max(1.6,innerHeight/innerWidth))+'px';
+  $('.prev .stage').style.cssText=`--r:${cfg.size/100*w}px;--f:${w*cfg.fade/500}px;--s:${cfg.zoom/100};--k:${k};--in:${-60*k}px`;
+  save('cfg',JSON.stringify(cfg));
+}
+for(const k of ['op','blur','size','fade','zoom']) $('#'+k).oninput=e=>{cfg[k]=+e.target.value;paint()};
+/* Kunci ke tengah: jarak < 8px akan menempel, garis bantu muncul */
+function snap(v,len,id){
+  const on=Math.abs(v-len/2)<8, g=$(id);
+  if(on&&!g.classList.contains('on')&&navigator.vibrate) navigator.vibrate(15);
+  g.classList.toggle('on',on);
+  return on?50:Math.round(Math.max(0,Math.min(100,v/len*100)));
+}
+function move(e){
+  const b=prev.getBoundingClientRect();
+  cfg.x=snap(e.clientX-b.left,b.width,'#gv'); cfg.y=snap(e.clientY-b.top,b.height,'#gh'); paint();
+}
+prev.onpointerdown=e=>{prev.setPointerCapture(e.pointerId);move(e)};
+prev.onpointermove=e=>{if(prev.hasPointerCapture(e.pointerId))move(e)};
+prev.onpointerup=prev.onpointercancel=()=>prev.querySelectorAll('.guide').forEach(g=>g.classList.remove('on'));
+paint();
+
+/* Tombol menciut saat ditahan */
+let held;
+const lepas=()=>{if(held)held.classList.remove('pressed');held=null};
+addEventListener('pointerdown',e=>{lepas();held=e.target.closest('button,summary');if(held)held.classList.add('pressed')});
+addEventListener('pointerup',lepas); addEventListener('pointercancel',lepas);
+
+/* Wallpaper */
+const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+function setWp(url){
+  $('#wpcss').textContent=`.wp,.frost:before,#home{background-image:url("${url}")}`;
+  const i=new Image();
+  i.onload=()=>{const x=canvas(1,1).getContext('2d');x.drawImage(i,0,0,1,1);
+    root.setProperty('--tint',x.getImageData(0,0,1,1).data.slice(0,3).join()); img=i; lensKey=null; paint()};
+  i.src=url;
+}
+function defaultWp(){
+  const c=canvas(720,1280), x=c.getContext('2d');
+  x.fillStyle='#4a3b7c';x.fillRect(0,0,720,1280);
+  [['#ff8fab',200,260,190],['#7bdff2',560,520,240],['#ffd166',180,800,160],['#9b5de5',500,1050,300]]
+    .forEach(([col,a,b,r])=>{x.fillStyle=col;x.beginPath();x.arc(a,b,r,0,7);x.fill()});
+  return c.toDataURL('image/jpeg',.9);
+}
+let wp=load('wp')||defaultWp(); setWp(wp);
+const b64=()=>wp.split(',')[1];
+$('#add').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const img=new Image(), reader=new FileReader();
+  img.onload=()=>{
+    const k=Math.min(1,2400/Math.max(img.width,img.height)), c=canvas(img.width*k,img.height*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    wp=c.toDataURL('image/jpeg',.9); setWp(wp); save('wp',wp);
+    if(window.AndroidBridge) toast(AndroidBridge.setWallpaper(b64())?'Wallpaper diterapkan ke HP':'Gagal menerapkan wallpaper');
+    else toast('Wallpaper diganti di aplikasi.');
+  };
+  img.onerror=()=>toast('Gambar tidak bisa dibaca. Pilih JPG atau PNG.');
+  reader.onload=()=>img.src=reader.result;
+  reader.readAsDataURL(f); e.target.value='';
+};
+$('#apply').onclick=()=>{
+  if(!window.AndroidBridge) return toast('Tombol ini hanya bekerja di APK.');
+  if(!AndroidBridge.apply(b64(),cfg.x/100,cfg.y/100,cfg.size/100,cfg.op/100,cfg.blur*devicePixelRatio,cfg.fade/100,cfg.zoom/100,cfg.lens,csv(cfg.cr),csv(cfg.cs)))
+    toast('Gagal membuka pengaturan live wallpaper.');
+};
+
+/* Circle animation: terkunci = lingkaran + blur, dibuka = membesar */
+const base=()=>cfg.size/100*innerWidth;
+const full=()=>Math.hypot(Math.max(cfg.x,100-cfg.x)*innerWidth,Math.max(cfg.y,100-cfg.y)*innerHeight)/100+innerWidth*cfg.fade/500;
+let qr=0, qs=0, raf, busy=false, y0=null, p=0;
+function ease(c,x){
+  if(x<=0)return 0; if(x>=1)return 1;
+  if(c.m=='e'){const [hx,hy]=c.e, d=-Math.log(hy-1)/hx, w=Math.PI/hx;
+    return 1-Math.exp(-d*x)*Math.cos(w*x)+x*Math.exp(-d)*Math.cos(w)}
+  const [x1,y1,x2,y2]=c.b; let a=0,b=1,t,u;
+  for(let i=0;i<24;i++){t=(a+b)/2;u=1-t;3*u*u*t*x1+3*u*t*t*x2+t*t*t<x?a=t:b=t}
+  return 3*u*u*t*y1+3*u*t*t*y2+t*t*t;
+}
+/* 0 = terkunci, 1 = terbuka. r = lingkaran, s = skala wallpaper (kurva terpisah) */
+function setQ(r,s=r){qr=r;qs=s;const st=stage.style, z=cfg.zoom/100, B=base();
+  st.setProperty('--r',(r<0?B*Math.max(.05,1+r):B+(full()-B)*r)+'px');
+  st.setProperty('--f',innerWidth*cfg.fade/500+'px');
+  st.setProperty('--s',Math.max(1,z+(1-z)*s))}
+function anim(to,ms,done){
+  cancelAnimationFrame(raf); const r0=qr, s0=qs; let t0;
+  raf=requestAnimationFrame(function step(t){
+    t0=t0||t; const k=Math.min((t-t0)/ms,1);
+    setQ(r0+(to-r0)*ease(cfg.cr,k), s0+(to-s0)*ease(cfg.cs,k));
+    if(k<1) raf=requestAnimationFrame(step); else if(done) done();
+  });
+}
+function tutup(){busy=true;lock.className='';setQ(1);anim(0,800,()=>busy=false)}
+function buka(){busy=true;lock.className='opening';anim(1,800,()=>{lock.className='opening gone';busy=false})}
+lock.onpointerdown=e=>{if(busy)return;y0=e.clientY;p=0;lock.setPointerCapture(e.pointerId)};
+lock.onpointermove=e=>{if(y0===null)return;p=Math.max(0,Math.min((y0-e.clientY)/(innerHeight*.3),1));setQ(p*.4)};
+lock.onpointerup=lock.onpointercancel=()=>{if(y0===null)return;y0=null;p>.35?buka():anim(0,300)};
+
+$('#try').onclick=()=>{$('#demo').className='on';tutup()};
+$('#relock').onclick=tutup;
+$('#exit').onclick=()=>$('#demo').className='';
+$('#drops').onclick=()=>$('#dlg').showModal();
+/* Folder bergulir. Buka satu sub-folder, yang lain tertutup (folder induk tidak ikut) */
+function roll(d,open){
+  const from=d.offsetHeight;
+  d.getAnimations().forEach(a=>a.cancel());
+  d.open=true; d.classList.toggle('on',open);
+  const cs=getComputedStyle(d);
+  const to=open?d.offsetHeight:d.firstElementChild.offsetHeight+parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
+  d.style.overflow='hidden';
+  d.animate({height:[from+'px',to+'px']},{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'}).onfinish=()=>{
+    d.style.overflow='';d.open=open;
+    if(open&&d.classList.contains('sub'))d.scrollIntoView({behavior:'smooth',block:'nearest'});
+  };
+  if(open)[...d.children].slice(1).forEach(c=>c.animate({opacity:[0,1],translate:['0 -18px','0 0']},{duration:380,easing:'ease-out'}));
+}
+document.querySelectorAll('details[open]').forEach(d=>d.classList.add('on'));
+document.querySelectorAll('summary').forEach(h=>h.onclick=e=>{
+  e.preventDefault();
+  const d=h.parentNode, open=!d.classList.contains('on');
+  if(open&&d.classList.contains('sub'))document.querySelectorAll('.sub.on').forEach(o=>roll(o,false));
+  roll(d,open);
+});
+
+/* Tombol kembali ke atas */
+const up=$('#up');
+addEventListener('scroll',()=>up.classList.toggle('on',scrollY>160),{passive:true});
+up.onclick=()=>scrollTo({top:0,behavior:'smooth'});
+
+/* Editor kurva */
+let ck='cr', drag=null;
+const G=$('#graph'), X=u=>20+260*u, Y=v=>200-140*v;
+const csv=c=>[c.m,...c.b,...c.e].join();
+const clamp=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v))*100)/100;
+const at=(s,o)=>{for(const k in o)$(s).setAttribute(k,o[k])};
+function drawCurve(){
+  const c=cfg[ck], el=c.m=='e', [x1,y1,x2,y2]=c.b, [ax,ay]=el?c.e:[x2,y2];
+  let d='M20 200'; for(let i=1;i<=120;i++) d+='L'+X(i/120)+' '+Y(ease(c,i/120));
+  at('#curveline',{d}); at('#h1',{cx:X(x1),cy:Y(y1)}); at('#h2',{cx:X(ax),cy:Y(ay)});
+  at('#arm1',{d:'M20 200L'+X(x1)+' '+Y(y1)});
+  at('#arm2',{d:el?`M${X(ax)} 60V${Y(ay)}`:`M280 60L${X(x2)} ${Y(y2)}`});
+  $('#h1').style.display=$('#arm1').style.display=el?'none':'';
+  $('#curvev').textContent=el?'Elastis':'Bezier';
+  $('#cinfo').textContent=el?'Geser titik oranye: kiri/kanan = kecepatan pantul, atas/bawah = kekuatan pantul':`cubic-bezier(${c.b.join(', ')})`;
+  document.querySelectorAll('#target button').forEach(b=>b.classList.toggle('sel',b.dataset.k==ck));
+  document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('sel',b.dataset.m==c.m));
+}
+const saveCurve=()=>{drawCurve();save('cfg',JSON.stringify(cfg))};
+const point=e=>{const b=G.getBoundingClientRect();return [((e.clientX-b.left)/b.width*300-20)/260,(200-(e.clientY-b.top)/b.height*260)/140]};
+/* Presisi: titik menempel tepat di garis batas (0 / 1), ditarik lebih jauh tetap lolos (overshoot) */
+let snapped='';
+function dragCurve(e){
+  let [u,v]=point(e); const c=cfg[ck];
+  if(c.m=='e') c.e=[clamp(u,.08,.7),clamp(v,1.02,1.35)];
+  else{
+    const line=(a,len)=>Math.abs(a)*len<9?0:Math.abs(a-1)*len<9?1:null;
+    const lx=line(u,260), ly=line(v,140), key=lx+','+ly;
+    if(lx!==null)u=lx; if(ly!==null)v=ly;
+    c.b[drag]=clamp(u,0,1); c.b[drag+1]=clamp(v,-.35,1.35);
+    at('#snx',{d:lx===null?'':`M${X(lx)} 0V260`}); at('#sny',{d:ly===null?'':`M0 ${Y(ly)}H300`});
+    if(key!==snapped&&(lx!==null||ly!==null)&&navigator.vibrate)navigator.vibrate(15);
+    snapped=key;
+  }
+  saveCurve();
+}
+G.onpointerdown=e=>{
+  const [u,v]=point(e), c=cfg[ck], near=i=>Math.hypot(X(u)-X(c.b[i]),Y(v)-Y(c.b[i+1]));
+  drag=c.m=='b'&&near(0)<near(2)?0:2; $(drag?'#h2':'#h1').classList.add('hold');
+  G.setPointerCapture(e.pointerId); dragCurve(e);
+};
+G.onpointermove=e=>{if(drag!==null)dragCurve(e)};
+G.onpointerup=G.onpointercancel=()=>{$('#h1').classList.remove('hold');$('#h2').classList.remove('hold');drag=null;snapped='';at('#snx',{d:''});at('#sny',{d:''})};
+$('#target').onclick=e=>{if(e.target.dataset.k){ck=e.target.dataset.k;drawCurve()}};
+$('#mode').onclick=e=>{if(e.target.dataset.m){cfg[ck].m=e.target.dataset.m;saveCurve()}};
+$('#creset').onclick=()=>{cfg[ck]=def();saveCurve()};
+$('#ctry').onclick=()=>$('#try').click();
+drawCurve();
+
+/* Blur lens: blur cakram (bokeh), bagian terang dibuat lebih mekar */
+const sw=$('#lens'); let sx=null, moved=false;
+const setLens=v=>{cfg.lens=v;sw.classList.add('go');setTimeout(()=>sw.classList.remove('go'),260);paint()};
+sw.onpointerdown=e=>{sx=e.clientX;moved=false;sw.setPointerCapture(e.pointerId);sw.classList.add('hold')};
+sw.onpointermove=e=>{if(sx===null)return;const d=e.clientX-sx;if(Math.abs(d)>4)moved=true;
+  if(moved)sw.firstChild.style.translate=Math.max(0,Math.min(21,(cfg.lens?21:0)+d))+'px'};
+sw.onpointerup=sw.onpointercancel=e=>{if(sx===null)return;const d=e.clientX-sx;sx=null;sw.classList.remove('hold');sw.firstChild.style.translate='';
+  if(e.type=='pointerup')setLens(moved?(cfg.lens?21:0)+d>10:!cfg.lens)};
+sw.onclick=e=>{if(!e.detail)setLens(!cfg.lens)};
+function disc(d,w,h,R){
+  const span=[];let n=0;
+  for(let i=-R;i<=R;i++){const s=Math.round(Math.sqrt(R*R-i*i));span.push(s);n+=2*s+1}
+  for(let c=0;c<3;c++){
+    const P=new Float64Array((w+1)*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=d[(y*w+x)*4+c];P[y*(w+1)+x+1]=P[y*(w+1)+x]+v*v*v}
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      let t=0;
+      for(let i=-R;i<=R;i++){const o=Math.max(0,Math.min(h-1,y+i))*(w+1),a=x-span[i+R],b=x+span[i+R]+1;
+        t+=P[o+Math.min(w,b)]-P[o+Math.max(0,a)];
+        if(a<0)t-=a*(P[o+1]-P[o]); if(b>w)t+=(b-w)*(P[o+w]-P[o+w-1])}
+      d[(y*w+x)*4+c]=Math.cbrt(t/n);
+    }
+  }
+}
+function lensLater(){
+  if(!cfg.lens||!img||lensKey===cfg.blur)return;
+  clearTimeout(lensTimer);
+  lensTimer=setTimeout(()=>{lensKey=cfg.blur;
+    const w=200,h=Math.round(w*Math.min(2.4,Math.max(1.6,innerHeight/innerWidth))),c=canvas(w,h),x=c.getContext('2d'),k=Math.max(w/img.width,h/img.height);
+    x.drawImage(img,(w-img.width*k)/2,(h-img.height*k)/2,img.width*k,img.height*k);
+    const d=x.getImageData(0,0,w,h);disc(d.data,w,h,Math.round(cfg.blur*1.6*w/innerWidth));x.putImageData(d,0,0);
+    $('#lenscss').textContent=`.lens .frost:before{inset:0;filter:none;background-image:url("${c.toDataURL('image/jpeg',.9)}")}`;
+  },150);
+}
+function tick(){const d=new Date();
+  $('#clock').textContent=d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  $('#date').textContent=d.toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short'})}
+tick(); setInterval(tick,1000);
+
+/* Layar diputar / layar terbagi: activity tidak dibuat ulang, jadi gambar ulang di sini */
+addEventListener('resize',()=>{lensKey=null;paint();setQ(qr,qs)});
+/* Dipanggil tombol Kembali di Android. true = ada yang ditutup */
+function tutupLapisan(){
+  const g=$('#dlg'), d=$('#demo');
+  if(g.open){g.close();return true}
+  if(d.classList.contains('on')){d.className='';return true}
+  return false;
+}
+</script>
+</body>
+</html>
