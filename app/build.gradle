@@ -1,4 +1,9 @@
 plugins { id 'com.android.application' }
+
+// Naikkan angka ini setiap rilis. Muncul di "Info aplikasi" bersama tanggal & jam build.
+def appVersion = '1.4'
+def buildTime = java.time.ZonedDateTime.now(java.time.ZoneId.of('Asia/Jakarta'))
+        .format(java.time.format.DateTimeFormatter.ofPattern('dd-MM-yyyy HH.mm'))
 android {
     namespace 'com.example.circlelock'
     compileSdk 34
@@ -6,8 +11,9 @@ android {
         applicationId 'com.example.circlelock'
         minSdk 26
         targetSdk 34
-        versionCode 4
-        versionName '1.3'
+        // Selalu naik tiap build, jadi APK baru bisa menimpa yang lama
+        versionCode((System.currentTimeMillis().intdiv(60000L)) as int)
+        versionName "${appVersion} (build ${buildTime})"
     }
     // Kunci tanda tangan tetap, supaya APK baru dari GitHub bisa menimpa yang lama
     signingConfigs {
