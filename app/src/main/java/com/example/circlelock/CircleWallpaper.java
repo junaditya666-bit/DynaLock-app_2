@@ -5,7 +5,11 @@ import android.app.KeyguardManager;
 import android.content.*;
 import android.graphics.*;
 import android.service.wallpaper.WallpaperService;
-import android.os.PowerManager;
+import android.hardware.display.DisplayManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Display;
 import android.view.SurfaceHolder;
 import android.view.animation.LinearInterpolator;
 import java.util.Arrays;
@@ -61,19 +65,56 @@ public class CircleWallpaper extends WallpaperService {
         private int w, h, tint;
         private long version = -1;
 
+        private final Handler handler = new Handler(Looper.getMainLooper());
+        private KeyguardManager keyguard;
+        private DisplayManager displays;
+        private boolean lastOn;
+
+        // Cadangan: jalankan walau layar belum dilaporkan menyala
+        private final Runnable lockLater = this::startLock;
+
+        // Selama layar kunci tampil, cek terus supaya buka kunci langsung ketahuan
+        // (USER_PRESENT sering terlambat sekitar 1 detik)
+        private final Runnable watch = new Runnable() {
+            @Override
+            public void run() {
+                if (keyguard.isKeyguardLocked()) handler.postDelayed(this, 30);
+                else unlock();
+            }
+        };
+
+        // Status layar langsung dari sistem, lebih cepat daripada broadcast SCREEN_ON
+        private final DisplayManager.DisplayListener screen = new DisplayManager.DisplayListener() {
+            @Override public void onDisplayAdded(int id) {}
+            @Override public void onDisplayRemoved(int id) {}
+            @Override
+            public void onDisplayChanged(int id) {
+                if (id != Display.DEFAULT_DISPLAY) return;
+                boolean on = screenOn();
+                if (on == lastOn) return; // abaikan perubahan kecerahan / refresh rate
+                lastOn = on;
+                if (on) wake(); else sleep();
+            }
+        };
+
+        // Broadcast tetap dipakai sebagai cadangan; yang datang terlambat diabaikan
         private final BroadcastReceiver receiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
                 String a = i.getAction();
-                if (Intent.ACTION_SCREEN_OFF.equals(a)) { pending = true; stop(); pr = ps = 1; draw(); }
+                if (Intent.ACTION_SCREEN_OFF.equals(a)) { if (!screenOn()) sleep(); }
                 else if (Intent.ACTION_SCREEN_ON.equals(a)) wake();
-                else { pending = false; animateTo(1, 0); }
+                else unlock();
             }
         };
 
         @Override
         public void onCreate(SurfaceHolder holder) {
             super.onCreate(holder);
+            keyguard = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            displays = (DisplayManager) getSystemService(DISPLAY_SERVICE);
+            lastOn = screenOn();
+            displays.registerDisplayListener(screen, handler);
             IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
             f.addAction(Intent.ACTION_SCREEN_ON);
             f.addAction(Intent.ACTION_USER_PRESENT);
@@ -83,46 +124,90 @@ public class CircleWallpaper extends WallpaperService {
         @Override
         public void onDestroy() {
             stop();
+            handler.removeCallbacksAndMessages(null);
+            displays.unregisterDisplayListener(screen);
             unregisterReceiver(receiver);
             super.onDestroy();
         }
 
+        // Perintah langsung dari System UI ke wallpaper: paling cepat sampai
+        @Override
+        public Bundle onCommand(String action, int px, int py, int pz, Bundle extras, boolean result) {
+            if ("android.wallpaper.wakingup".equals(action)) wake();
+            else if ("android.wallpaper.keyguardgoingaway".equals(action)) unlock(); // Android 14+
+            return super.onCommand(action, px, py, pz, extras, result);
+        }
+
         @Override
         public void onSurfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+            if (width != w || height != h) version = -1; // blur dihitung ulang hanya bila ukuran berubah
             w = width;
             h = height;
-            version = -1;
             load();
             if (isVisible()) onVisibilityChanged(true); else draw();
         }
 
         @Override
+        public void onSurfaceRedrawNeeded(SurfaceHolder holder) { draw(); }
+
+        @Override
         public void onVisibilityChanged(boolean visible) {
             if (!visible || w == 0) return;
             load();
-            KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
             if (isPreview()) { stop(); pr = ps = 0; draw(); }
-            else if (!km.isKeyguardLocked()) { pending = false; animateTo(1, 0); }
+            else if (!keyguard.isKeyguardLocked()) unlock();
             else if (pending) wake();
-            else draw();
+            else { draw(); watchLock(); }
         }
 
         private void stop() { if (anim != null) anim.cancel(); }
 
-        // Layar menyala: dari ukuran normal (p=1) menyusut ke ukuran layar kunci (p=0)
+        private boolean screenOn() {
+            Display d = displays.getDisplay(Display.DEFAULT_DISPLAY);
+            return d != null && d.getState() == Display.STATE_ON;
+        }
+
+        private void watchLock() {
+            handler.removeCallbacks(watch);
+            handler.postDelayed(watch, 30);
+        }
+
+        // Layar mati: langsung siapkan frame awal (normal) untuk penyalaan berikutnya
+        private void sleep() {
+            handler.removeCallbacks(watch);
+            handler.removeCallbacks(lockLater);
+            pending = true;
+            stop();
+            pr = ps = 1;
+            draw();
+        }
+
         private void wake() {
-            KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
-            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-            if (!pending || !isVisible() || w == 0 || !pm.isInteractive() || !km.isKeyguardLocked()) return;
+            if (!pending || w == 0 || isPreview() || !keyguard.isKeyguardLocked()) return;
+            handler.removeCallbacks(lockLater);
+            if (screenOn()) startLock(); else handler.postDelayed(lockLater, 400);
+        }
+
+        // Layar menyala: dari ukuran normal (p=1) menyusut ke ukuran layar kunci (p=0), tanpa jeda
+        private void startLock() {
+            if (!pending || !keyguard.isKeyguardLocked()) return;
             pending = false;
             load();
             stop();
             pr = ps = 1;
             draw();
-            animateTo(0, 200); // jeda singkat agar layar sudah terang
+            animateTo(0);
+            watchLock();
         }
 
-        private void animateTo(float to, long delay) {
+        private void unlock() {
+            handler.removeCallbacks(watch);
+            handler.removeCallbacks(lockLater);
+            pending = false;
+            animateTo(1);
+        }
+
+        private void animateTo(float to) {
             if (anim != null && anim.isStarted() && goal == to) return;
             stop();
             goal = to;
@@ -130,7 +215,6 @@ public class CircleWallpaper extends WallpaperService {
             final float r0 = pr, s0 = ps;
             anim = ValueAnimator.ofFloat(0, 1);
             anim.setDuration(800);
-            anim.setStartDelay(delay);
             anim.setInterpolator(new LinearInterpolator());
             anim.addUpdateListener(a -> {
                 float k = (Float) a.getAnimatedValue();
