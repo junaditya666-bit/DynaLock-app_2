@@ -38,11 +38,11 @@ jobs:
             exit 1
           fi
           gradle -p "$dir" assembleDebug
-          cp "$dir/app/build/outputs/apk/debug/app-debug.apk" CircleLock.apk
+          ver=$(sed -n "s/^def appVersion = '\(.*\)'.*/\1/p" "$dir/app/build.gradle")
+          cp "$dir/app/build/outputs/apk/debug/app-debug.apk" "DynaLock-v$ver.apk"
 
       - uses: actions/upload-artifact@v7
         with:
-          path: CircleLock.apk
+          path: DynaLock-v*.apk
           archive: false
           if-no-files-found: error
-          
